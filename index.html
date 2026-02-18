@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Max Kanban | Concept Zero Command Center</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-dark: #0f0f1a;
+            --bg-card: rgba(255,255,255,0.05);
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .header h1 { font-size: 1.8em; display: flex; align-items: center; gap: 10px; }
+        .header .mission { 
+            background: rgba(255,255,255,0.1); 
+            padding: 8px 16px; 
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+        .container { padding: 20px; max-width: 100%; overflow-x: auto; }
+        .board {
+            display: flex;
+            gap: 20px;
+            min-width: 1200px;
+            padding-bottom: 20px;
+        }
+        .column {
+            flex: 1;
+            min-width: 280px;
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid;
+        }
+        .column-header h3 { font-size: 1em; display: flex; align-items: center; gap: 8px; }
+        .column-header .count {
+            background: rgba(255,255,255,0.2);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+        }
+        .column.todo .column-header { border-color: var(--warning); }
+        .column.doing .column-header { border-color: var(--info); }
+        .column.done .column-header { border-color: var(--success); }
+        .column.ideas .column-header { border-color: #ec4899; }
+        .column.max-thinking .column-header { border-color: #8b5cf6; }
+        
+        .card {
+            background: rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            cursor: grab;
+            transition: all 0.2s;
+            border: 1px solid rgba(255,255,255,0.05);
+            position: relative;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            background: rgba(255,255,255,0.12);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .card.dragging { opacity: 0.5; transform: rotate(2deg); }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 8px;
+        }
+        .card-title { font-weight: 600; font-size: 0.95em; line-height: 1.4; }
+        .card-priority {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .priority-high { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+        .priority-medium { background: var(--warning); }
+        .priority-low { background: var(--success); }
+        .card-meta {
+            display: flex;
+            gap: 12px;
+            font-size: 0.75em;
+            color: #888;
+            margin-top: 12px;
+        }
+        .card-tag {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7em;
+            margin-top: 8px;
+            background: rgba(99, 102, 241, 0.2);
+            color: #818cf8;
+        }
+        .thinking-card {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(99, 102, 241, 0.15) 100%);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+        }
+        .thinking-card .card-title {
+            font-style: italic;
+            color: #c4b5fd;
+        }
+        .thinking-card::before {
+            content: "🧠";
+            position: absolute;
+            top: -8px;
+            right: 12px;
+            font-size: 1.2em;
+        }
+        .suggestion-card {
+            background: linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(239, 68, 68, 0.15) 100%);
+            border: 1px solid rgba(236, 72, 153, 0.3);
+        }
+        .suggestion-card .card-title {
+            color: #f9a8d4;
+        }
+        .suggestion-card::before {
+            content: "💡";
+            position: absolute;
+            top: -8px;
+            right: 12px;
+            font-size: 1.2em;
+        }
+        .add-card {
+            background: transparent;
+            border: 2px dashed rgba(255,255,255,0.2);
+            color: #888;
+            text-align: center;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .add-card:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .sidebar {
+            position: fixed;
+            right: 0;
+            top: 0;
+            width: 300px;
+            height: 100vh;
+            background: rgba(15, 15, 26, 0.98);
+            border-left: 1px solid rgba(255,255,255,0.1);
+            padding: 20px;
+            overflow-y: auto;
+            transform: translateX(100%);
+            transition: transform 0.3s;
+        }
+        .sidebar.open { transform: translateX(0); }
+        .sidebar-toggle {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2em;
+            box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4);
+            z-index: 100;
+        }
+        .quick-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+            padding: 0 20px;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            padding: 16px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .stat-number { font-size: 2em; font-weight: bold; color: var(--accent); }
+        .stat-label { font-size: 0.8em; color: #888; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎯 Max Command Center</h1>
+        <div class="mission">Meta 2024: $100M | Concept Zero</div>
+    </div>
+
+    <div class="quick-stats">
+        <div class="stat-card">
+            <div class="stat-number" id="stat-todo">3</div>
+            <div class="stat-label">Por Hacer</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-doing">2</div>
+            <div class="stat-label">En Progreso</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-done">1</div>
+            <div class="stat-label">Completado</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-ideas">4</div>
+            <div class="stat-label">Ideas/Sugerencias</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="board">
+            <!-- Column: MAX THINKING -->
+            <div class="column max-thinking" data-column="thinking">
+                <div class="column-header">
+                    <h3>🧠 Qué Estoy Pensando</h3>
+                    <span class="count">2</span>
+                </div>
+                <div class="cards">
+                    <div class="card thinking-card" draggable="true" data-id="think-1">
+                        <div class="card-header">
+                            <div class="card-title">"El cuello de botella real no es el código, es la decisión de deploy. Vercel nos da velocidad, Antigravity nos da potencia, pero sin decisión no hay shipping."</div>
+                        </div>
+                        <div class="card-meta">
+                            <span>🤔 Reflexión</span>
+                            <span>hace 2h</span>
+                        </div>
+                    </div>
+                    <div class="card thinking-card" draggable="true" data-id="think-2">
+                        <div class="card-header">
+                            <div class="card-title">"Para $100M necesitamos 10x en velocidad de ejecución. Cada integración que hago hoy es leverage multiplicador mañana."</div>
+                        </div>
+                        <div class="card-meta">
+                            <span>🎯 Estrategia</span>
+                            <span>hace 5h</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column: IDEAS/SUGGESTIONS -->
+            <div class="column ideas" data-column="ideas">
+                <div class="column-header">
+                    <h3>💡 Mis Sugerencias</h3>
+                    <span class="count">2</span>
+                </div>
+                <div class="cards">
+                    <div class="card suggestion-card" draggable="true" data-id="sugg-1">
+                        <div class="card-header">
+                            <div class="card-priority priority-high"></div>
+                            <div class="card-title">Configurar Vercel HOY. Sin deploys automáticos, cada proyecto nuevo es fricción. Esto nos frena para $100M.</div>
+                        </div>
+                        <div class="card-tag">Acción Inmediata</div>
+                        <div class="card-meta">
+                            <span>⚡ Alta Prioridad</span>
+                            <span>Recomendado hace 1h</span>
+                        </div>
+                    </div>
+                    <div class="card suggestion-card" draggable="true" data-id="sugg-2">
+                        <div class="card-header">
+                            <div class="card-priority priority-medium"></div>
+                            <div class="card-title">Crear template de propuesta en Notion. Joule funcionó bien, estandaricemos para agilizar ventas.</div>
+                        </div>
+                        <div class="card-tag">Proceso</div>
+                        <div class="card-meta">
+                            <span>📋 Media Prioridad</span>
+                            <span>Recomendado hace 3h</span>
+                        </div>
+                    </div>
+                    <div class="add-card" onclick="addCard('ideas')">+ Añadir sugerencia</div>
+                </div>
+            </div>
+
+            <!-- Column: TO DO -->
+            <div class="column todo" data-column="todo">
+                <div class="column-header">
+                    <h3>📝 Por Hacer</h3>
+                    <span class="count">3</span>
+                </div>
+                <div class="cards">
+                    <div class="card" draggable="true" data-id="task-1">
+                        <div class="card-header">
+                            <div class="card-priority priority-high"></div>
+                            <div class="card-title">Obtener token de Vercel y configurar deploys automáticos</div>
+                        </div>
+                        <div class="card-tag">Infraestructura</div>
+                        <div class="card-meta">
+                            <span>🔴 Bloqueante</span>
+                            <span>Creado hoy</span>
+                        </div>
+                    </div>
+                    <div class="card" draggable="true" data-id="task-2">
+                        <div class="card-header">
+                            <div class="card-priority priority-medium"></div>
+                            <div class="card-title">Documentar procesos operativos en Notion</div>
+                        </div>
+                        <div class="card-tag">Documentación</div>
+                        <div class="card-meta">
+                            <span>🟡 Importante</span>
+                            <span>Creado hoy</span>
+                        </div>
+                    </div>
+                    <div class="card" draggable="true" data-id="task-3">
+                        <div class="card-header">
+                            <div class="card-priority priority-low"></div>
+                            <div class="card-title">Revisar integración avanzada con Anti-Gravity</div>
+                        </div>
+                        <div class="card-tag">Exploración</div>
+                        <div class="card-meta">
+                            <span>🟢 Baja prioridad</span>
+                            <span>Creado hoy</span>
+                        </div>
+                    </div>
+                    <div class="add-card" onclick="addCard('todo')">+ Añadir tarea</div>
+                </div>
+            </div>
+
+            <!-- Column: IN PROGRESS -->
+            <div class="column doing" data-column="doing">
+                <div class="column-header">
+                    <h3>⚡ En Progreso</h3>
+                    <span class="count">2</span>
+                </div>
+                <div class="cards">
+                    <div class="card" draggable="true" data-id="prog-1">
+                        <div class="card-header">
+                            <div class="card-priority priority-high"></div>
+                            <div class="card-title">Crear dashboard Kanban interactivo (este proyecto)</div>
+                        </div>
+                        <div class="card-tag">Frontend</div>
+                        <div class="card-meta">
+                            <span>🔨 90% completado</span>
+                            <span>En progreso</span>
+                        </div>
+                    </div>
+                    <div class="card" draggable="true" data-id="prog-2">
+                        <div class="card-header">
+                            <div class="card-priority priority-medium"></div>
+                            <div class="card-title">Integrar monitoreo de emails max@conceptzero.io</div>
+                        </div>
+                        <div class="card-tag">Automatización</div>
+                        <div class="card-meta">
+                            <span>🔨 Funcionando</span>
+                            <span>Cada 5 min</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column: DONE -->
+            <div class="column done" data-column="done">
+                <div class="column-header">
+                    <h3>✅ Completado</h3>
+                    <span class="count">1</span>
+                </div>
+                <div class="cards">
+                    <div class="card" draggable="true" data-id="done-1">
+                        <div class="card-header">
+                            <div class="card-priority priority-low"></div>
+                            <div class="card-title">Setup inicial: GitHub, Notion, Gmail, Calendar, Telegram conectados</div>
+                        </div>
+                        <div class="card-tag">Setup</div>
+                        <div class="card-meta">
+                            <span>✨ Completado</span>
+                            <span>Hoy 16:00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button class="sidebar-toggle" onclick="toggleSidebar()">💬</button>
+
+    <script>
+        // Drag and Drop functionality
+        let draggedCard = null;
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('dragstart', function(e) {
+                draggedCard = this;
+                this.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+            });
+
+            card.addEventListener('dragend', function() {
+                this.classList.remove('dragging');
+                draggedCard = null;
+                updateCounts();
+            });
+        });
+
+        document.querySelectorAll('.column').forEach(column => {
+            column.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+            });
+
+            column.addEventListener('drop', function(e) {
+                e.preventDefault();
+                if (draggedCard) {
+                    const cardsContainer = this.querySelector('.cards');
+                    const addCard = cardsContainer.querySelector('.add-card');
+                    if (addCard) {
+                        cardsContainer.insertBefore(draggedCard, addCard);
+                    } else {
+                        cardsContainer.appendChild(draggedCard);
+                    }
+                    updateCounts();
+                    saveBoard();
+                }
+            });
+        });
+
+        function updateCounts() {
+            document.querySelectorAll('.column').forEach(column => {
+                const count = column.querySelectorAll('.card:not(.add-card)').length;
+                column.querySelector('.count').textContent = count;
+            });
+            
+            document.getElementById('stat-todo').textContent = document.querySelectorAll('.column[data-column="todo"] .card:not(.add-card)').length;
+            document.getElementById('stat-doing').textContent = document.querySelectorAll('.column[data-column="doing"] .card:not(.add-card)').length;
+            document.getElementById('stat-done').textContent = document.querySelectorAll('.column[data-column="done"] .card:not(.add-card)').length;
+            document.getElementById('stat-ideas').textContent = document.querySelectorAll('.column[data-column="ideas"] .card:not(.add-card)').length;
+        }
+
+        function addCard(columnType) {
+            const title = prompt('¿Qué quieres añadir?');
+            if (title) {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.draggable = true;
+                card.innerHTML = `
+                    <div class="card-header">
+                        <div class="card-priority priority-medium"></div>
+                        <div class="card-title">${title}</div>
+                    </div>
+                    <div class="card-meta">
+                        <span>📝 Añadido ahora</span>
+                    </div>
+                `;
+                
+                card.addEventListener('dragstart', function(e) {
+                    draggedCard = this;
+                    this.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+
+                card.addEventListener('dragend', function() {
+                    this.classList.remove('dragging');
+                    draggedCard = null;
+                    updateCounts();
+                });
+
+                const column = document.querySelector(`.column[data-column="${columnType}"] .cards`);
+                const addBtn = column.querySelector('.add-card');
+                if (addBtn) {
+                    column.insertBefore(card, addBtn);
+                } else {
+                    column.appendChild(card);
+                }
+                updateCounts();
+                saveBoard();
+            }
+        }
+
+        function saveBoard() {
+            // In a real implementation, this would save to localStorage or backend
+            console.log('Board state saved');
+        }
+
+        function toggleSidebar() {
+            document.querySelector('.sidebar').classList.toggle('open');
+        }
+
+        // Initialize
+        updateCounts();
+    </script>
+</body>
+</html>
